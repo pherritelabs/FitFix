@@ -91,6 +91,22 @@ class ReplyTests(unittest.TestCase):
         self.assertIsNotNone(branch)
         self.assertIn('renderAll()', branch.group(1))
 
+    @unittest.skipUnless(shutil.which('node'), 'needs Node.js')
+    def test_a_size_changed_during_a_check_is_still_checked(self):
+        # The second preview waits in the queue; any reply to the first must start it.
+        handler = re.search(r'^window\.orca\.onMessage\(function\(m\)\{\n.*?^\}\);\n', WORKFLOW, re.S | re.M).group(0)
+        for reply in ({'command': 'preview', 'report': {}}, {'command': 'preview', 'error': 'Too wide.'}):
+            with self.subTest(reply=reply):
+                script = f"""
+const vm=require('node:vm');
+const ctx={{window:{{orca:{{onMessage(f){{ctx.reply=f;}}}}}},flushed:0,flush(){{ctx.flushed++;}},renderAll(){{}},status(){{}},
+  S:{{busy:true,inflight:'preview',inflightVersion:1,planVersion:2,queue:[{{command:'preview'}}]}}}};
+vm.createContext(ctx);vm.runInContext({json.dumps(handler)},ctx);
+ctx.reply({json.dumps(reply)});process.stdout.write(String(ctx.flushed));
+"""
+                out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True, timeout=30)
+                self.assertEqual(out.stdout, '1')
+
 
 if __name__ == '__main__':
     unittest.main()

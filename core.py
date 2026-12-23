@@ -5,7 +5,7 @@ import hashlib
 import math
 import numpy as np
 
-VERSION = '0.4.3'
+VERSION = '0.4.4'
 MAX_FACES = 500_000
 # Fewest wall facets accepted for a round opening. Exported STLs often carry
 # coarse holes (OpenSCAD's defaults give small holes 5-6 sides); 4 is a square.
@@ -159,7 +159,8 @@ def _neighbours(adjacency, faces):
     """All faces next to any of ``faces`` (with repeats)."""
     indptr, indices = adjacency
     starts, ends = indptr[faces], indptr[faces+1]
-    lengths = ends-starts
+    # np.repeat needs native-size counts: int32 under 32-bit Python (Pyodide in the browser).
+    lengths = (ends-starts).astype(np.intp)
     offsets = np.repeat(starts-np.cumsum(lengths)+lengths, lengths)+np.arange(lengths.sum())
     return indices[offsets]
 
@@ -522,6 +523,22 @@ def _floor_cap(v, f, pairs, wall_faces, axis, uv, center, radius, low, high, adj
     selected[wall_faces] = True
     boundary = pairs[selected[pairs[:, 0]] != selected[pairs[:, 1]]]
     adjacent = np.unique(np.where(selected[boundary[:, 0]], boundary[:, 1], boundary[:, 0]))
+    wall = set(int(i) for i in np.asarray(wall_faces).tolist())
+    indptr, indices = adjacency if adjacency is not None else _adjacency(len(f), pairs)
+
+    def flat_region(start, height):
+        seen = set(start)
+        stack = list(seen)
+        while stack:
+            face = stack.pop()
+            for other in indices[indptr[face]:indptr[face+1]].tolist():
+                if other in seen or other in wall:
+                    continue
+                if np.max(np.abs(v[f[other], axis]-height)) < 1e-4:
+                    seen.add(other)
+                    stack.append(other)
+        return np.array(sorted(seen), dtype=np.int64)
+
     ends = {}
     for name, height in (('low', low), ('high', high)):
         if name in openings:
@@ -531,26 +548,21 @@ def _floor_cap(v, f, pairs, wall_faces, axis, uv, center, radius, low, high, adj
                   if np.count_nonzero(np.abs(v[f[face], axis]-height) < 1e-5) >= 2]
         if not on_end:
             return None, np.empty(0, np.int64), np.empty(0, np.int64)
-        radial = np.linalg.norm(v[f[on_end]].mean(1)[:, uv]-center, axis=1)
-        ends[name] = (on_end, bool(np.median(radial) < radius*.98), height)
+        corners = v[f[on_end]][:, :, uv]-center
+        inside = np.median(np.linalg.norm(corners.mean(1), axis=1)) < radius*.98
+        if not inside and np.linalg.norm(corners, axis=2).max() <= radius+_round_tolerance(radius):
+            # A floor meshed from its own rim has slivers beside the wall whose centres sit
+            # almost on the rim. Its area tells it from a hairline step inside a bore.
+            cap = v[f[flat_region(on_end, height)]][:, :, uv]
+            one, two = cap[:, 1]-cap[:, 0], cap[:, 2]-cap[:, 0]
+            area = np.abs(one[:, 0]*two[:, 1]-one[:, 1]*two[:, 0]).sum()/2
+            inside = area > np.pi*radius**2*(1-.98**2)
+        ends[name] = (on_end, bool(inside), height)
     inward = [name for name, info in ends.items() if info[1]]
     if len(inward) != 1:
         return None, np.empty(0, np.int64), np.empty(0, np.int64)
     floor_end = inward[0]
-    height = ends[floor_end][2]
-    wall = set(int(i) for i in np.asarray(wall_faces).tolist())
-    indptr, indices = adjacency if adjacency is not None else _adjacency(len(f), pairs)
-    seen = set(ends[floor_end][0])
-    stack = list(seen)
-    while stack:
-        face = stack.pop()
-        for other in indices[indptr[face]:indptr[face+1]].tolist():
-            if other in seen or other in wall:
-                continue
-            if np.max(np.abs(v[f[other], axis]-height)) < 1e-4:
-                seen.add(other)
-                stack.append(other)
-    floor_faces = np.array(sorted(seen), dtype=np.int64)
+    floor_faces = flat_region(ends[floor_end][0], ends[floor_end][2])
     return floor_end, np.unique(f[floor_faces]), floor_faces
 
 

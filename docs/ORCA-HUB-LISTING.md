@@ -8,7 +8,7 @@ License: AGPL-3.0-only, copyright 2026 Aaron Phifer. Hub listing ID: `4887c1c7-4
 | --- | --- |
 | Name | FitFix: Insert & Magnet Hole Fitter |
 | Author | Aaron Phifer |
-| Version | 0.4.3 (local draft) |
+| Version | 0.4.4 |
 | License | AGPL-3.0-only |
 | Type | Script |
 | Upload | `dist/fitfix_any.py` |
@@ -18,7 +18,7 @@ License: AGPL-3.0-only, copyright 2026 Aaron Phifer. Hub listing ID: `4887c1c7-4
 | Target | OrcaSlicer 2.5.x (tested on 2.5.2); Send on Windows and Linux |
 | Tags | heat-set inserts, magnets, holes, tolerance, fit, calibration, pockets, utility, nuts, screws |
 
-## Description (0.4.3 draft)
+## Description (0.4.4)
 
 Heat-set inserts too loose? Magnets that won’t press in? FitFix resizes holes and flat-bottom pockets for inserts, magnets, nuts and screws inside OrcaSlicer. Preview the change and send a separate copy to your plate. **FitFix for OrcaSlicer stays free and open source.**
 
@@ -53,9 +53,10 @@ Heat-set inserts too loose? Magnets that won’t press in? FitFix resizes holes 
 
 **Aaron Phifer · [Pherrite Labs](https://pherrite.com) · AGPL-3.0-only**
 
-## Changelog text for 0.4.3
+## Changelog text for 0.4.4
 
-FitFix Pro links now identify which link you used. No personal ID or model data is included. The plugin still works offline, and the links only open when you choose them.
+- Finely meshed pockets are no longer mistaken for through holes, so their depth can be changed too.
+- Changing a size while FitFix is still checking the last one no longer leaves the panel stuck on “Checking the corrected mesh”.
 
 ## Publication checklist
 

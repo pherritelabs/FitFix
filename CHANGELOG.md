@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 — Pocket depth and stuck checks
+
+- Finely meshed pockets are no longer mistaken for through holes, so their depth can be changed too. Some CAD exporters mesh a pocket's floor from its rim alone, which hid the floor.
+- Changing a size while FitFix is still checking the last one no longer leaves the panel stuck on “Checking the corrected mesh”.
+- Works under 32-bit Python, which the browser version uses.
+
 ## 0.4.3 — Finds more holes
 
 - Finds straight holes whose wall triangles lean, as some CAD exporters write them. Roundness is judged from the wall's vertices.

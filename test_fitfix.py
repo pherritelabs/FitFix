@@ -116,6 +116,32 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(features),1)
         return mesh,features[0]
 
+    def test_hairline_step_inside_a_bore_is_not_a_floor(self):
+        mesh=prepare_mesh(*counterbore(pocket=6.04,screw=6.))
+        self.assertEqual([q['floor_end'] for q in detect_features(mesh)],[None,None])
+
+    def test_pocket_floor_without_a_centre_vertex_is_still_a_floor(self):
+        # CAD exporters mesh a floor from the rim's own vertices, so the triangles
+        # beside the wall are slivers whose centres sit almost on the rim.
+        for segments in (16,64,128):
+            with self.subTest(segments=segments):
+                v,f=bracket(pocket=True,floor=4.,segments=segments)
+                centre=len(v)-1
+                f=f[~(f==centre).any(axis=1)];v=v[:centre]
+                ring=[2*segments+i for i in range(segments)];floor=[]
+                while len(ring)>2:
+                    floor+=[[ring[i],ring[i+1],ring[(i+2)%len(ring)]] for i in range(0,len(ring)-1,2)]
+                    ring=ring[::2]
+                mesh=prepare_mesh(v,np.vstack([f,floor]))
+                q=detect_features(mesh)[0]
+                self.assertEqual(q['floor_end'],'low')
+                self.assertAlmostEqual(feature_depth(q),4.)
+                vertices,report=resize_feature(mesh,q,6.6,target_depth=3.)
+                moved=detect_features(prepare_mesh(vertices,mesh['f']))[0]
+                self.assertEqual(moved['floor_end'],'low')
+                self.assertAlmostEqual(2*fit_radius(moved),6.6,places=4)
+                self.assertAlmostEqual(feature_depth(moved),3.)
+
     def test_through_hole_enlarges_without_touching_outer_part(self):
         mesh,q=self.feature()
         source=mesh['v'].copy()

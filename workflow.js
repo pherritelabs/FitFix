@@ -450,7 +450,7 @@ window.orca.onMessage(function(m){
    const kind=S.activeCoupon?S.activeCoupon.kind:'';S.notice=`Saved: pocket ${m.number} fit best, so ${kind?KIND_LABEL[kind].toLowerCase()+' clearance':'clearance'} is now ${kind?fmt(clearanceFor(kind).diameter):''} mm for ${contextShort()}.`;status(S.notice);
    renderAll();}
  }catch(e){S.valid=false;status('FitFix could not show that result: '+e.message,true);renderAll();}
- flush();
+ finally{flush();}  // Early returns above must still start whatever is waiting.
 });
 viewMode('original');renderClearanceTable();renderAll();
 send({command:'objects'});
